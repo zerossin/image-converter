@@ -23,6 +23,20 @@ app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 최대 파일 크기: 16M
 if not os.path.exists(app.config['UPLOAD_FOLDER']):
     os.makedirs(app.config['UPLOAD_FOLDER'])
 
+# Single-worker F1 origin. No session data, stable host ID or additional route.
+_conversion_instance = os.urandom(32)
+
+
+def checked_zip(response):
+    challenge = request.headers.get('X-Conversion-Check', '')
+    if re.fullmatch(r'[0-9a-f]{32}', challenge):
+        import hmac
+        response.headers['X-Conversion-Result'] = hmac.digest(
+            _conversion_instance, challenge.encode('ascii'), 'sha256').hex()
+        response.headers['Cache-Control'] = 'private, no-store'
+    return response
+
+
 # 허용된 파일 확장자 확인
 def allowed_file(filename):
     return '.' in filename and \
@@ -217,11 +231,11 @@ def upload_files():
                     zipf.writestr(filename, file_io.getvalue())
             zip_io.seek(0)
             
-            return send_file(
+            return checked_zip(send_file(
                 zip_io,
                 mimetype='application/zip',
                 as_attachment=True,
-                download_name='converted_files.zip')
+                download_name='converted_files.zip'))
 
     return render_template('index.html')
 
