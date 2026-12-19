@@ -1,6 +1,7 @@
 **
 !requirements.txt
 !app.py
+!test_conversion.py
 !static/
 !static/**
 !templates/

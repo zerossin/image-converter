@@ -59,11 +59,18 @@ document.addEventListener('DOMContentLoaded', function() {
         selectedFiles.forEach((file, index) => {
             const li = document.createElement('li');
             li.className = 'file-item';
-            li.innerHTML = `
-                <span class="file-name">${file.name}</span>
-                <span class="file-size">(${(file.size / 1024).toFixed(1)} KB)</span>
-                <button type="button" class="remove-btn" data-index="${index}">×</button>
-            `;
+            const label = document.createElement('span');
+            label.className = 'file-name';
+            label.textContent = file.name;
+            const size = document.createElement('span');
+            size.className = 'file-size';
+            size.textContent = `(${(file.size / 1024).toFixed(1)} KB)`;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'remove-btn';
+            remove.dataset.index = String(index);
+            remove.textContent = '×';
+            li.append(label, size, remove);
             fileList.appendChild(li);
         });
 
