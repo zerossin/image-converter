@@ -4,7 +4,7 @@ import os
 import io
 import zipfile
 import re
-from pdf2image import convert_from_bytes
+import pdf_pages
 
 app = Flask(__name__)
 secret_key_file = os.environ.get('IMAGE_CONVERTER_SECRET_KEY_FILE')
@@ -110,23 +110,6 @@ def zip_members(processed):
         yield candidate, buffer
 
 
-def process_pdf_to_image(file, original_filename, target_format='png'):
-    images = []
-    ext = target_format or 'png'
-    stem = original_filename.rsplit('.', 1)[0]
-    pages = convert_from_bytes(file.read())
-    try:
-        for i, page in enumerate(pages, 1):
-            output = io.BytesIO()
-            page.save(output, format='JPEG' if ext in ('jpeg', 'jpg') else ext.upper())
-            output.seek(0)
-            images.append((f'{stem}_page_{i}.{ext}', output))
-    finally:
-        for page in pages:
-            page.close()
-    return images
-
-
 def process_image_conversion(file, original_filename, width, height, convert_to, remaining):
     with Image.open(file.stream, formats=RASTER_FORMATS) as source:
         check_size(source.size, MAX_PIXELS)
@@ -198,11 +181,12 @@ def upload_files():
                     image.close()
 
         try:
-            for file in files:
-                original_filename = safe_filename(file.filename)
-                if convert_direction == 'pdf_to_image':
-                    processed_files.extend(process_pdf_to_image(file, original_filename, convert_to))
-                else:
+            if convert_direction == 'pdf_to_image':
+                inputs = [(f.stream, safe_filename(f.filename).rsplit('.', 1)[0]) for f in files]
+                processed_files = pdf_pages.convert(inputs, convert_to or 'png', remaining)
+            else:
+                for file in files:
+                    original_filename = safe_filename(file.filename)
                     result, pixels = process_image_conversion(
                         file, original_filename, width, height, convert_to, remaining)
                     processed_files.append(result)

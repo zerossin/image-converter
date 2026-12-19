@@ -97,6 +97,70 @@ class Conversion(unittest.TestCase):
     def test_pdf(self):
         self.make_pdf()
 
+    def test_pdf_request_budget_precedes_render(self):
+        import pdf_pages
+        document = self.make_pdf()
+        for budget, values, expected in [
+                (1, {}, [0]),
+                (1000, {'MAX_PAGE_PIXELS': 152}, [0]),
+                (1000, {'MAX_PAGES': 3}, [0, 0]),
+                (611, {}, [0, 0]),
+                (1000, {'MAX_SECONDS': 0}, [0])]:
+            with self.subTest(budget=budget, values=values), patch('app.MAX_PIXELS', budget), \
+                    patch.multiple(pdf_pages, **({'MAX_PAGES': 64} | values)), \
+                    patch.object(pdf_pages, 'poppler', wraps=pdf_pages.poppler) as calls:
+                response = self.submit([(io.BytesIO(document), 'one.pdf'), (io.BytesIO(document), 'two.pdf')],
+                                       'pdf_to_image')
+                self.assertEqual(response.status_code, 302)
+                self.assertNotIn('Content-Disposition', response.headers)
+                self.assertNotIn('X-Conversion-Result', response.headers)
+                self.assertEqual([call.args[1] for call in calls.call_args_list], expected)
+
+    def test_pdf_one_page_at_a_time_and_exact_limit(self):
+        import pdf_pages
+        document = self.make_pdf()
+        # Each 6x3 pt page renders to 17x9 pixels at 200 dpi.
+        with patch('app.MAX_PIXELS', 612), patch.object(pdf_pages, 'MAX_PAGES', 4), \
+                patch.object(pdf_pages, 'poppler', wraps=pdf_pages.poppler) as calls:
+            response = self.submit([(io.BytesIO(document), 'a.pdf'), (io.BytesIO(document), 'a.pdf')],
+                                   'pdf_to_image', convert_to='jpg')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([call.args[1] for call in calls.call_args_list], [0, 0, 1, 2, 1, 2])
+        with zipfile.ZipFile(io.BytesIO(response.data)) as z:
+            self.assertEqual(z.namelist(), ['a_page_1.jpg', 'a_page_2.jpg', 'a_page_1 (2).jpg', 'a_page_2 (2).jpg'])
+            for name in z.namelist():
+                with Image.open(io.BytesIO(z.read(name))) as page:
+                    self.assertEqual((page.size, page.format), ((17, 9), 'JPEG'))
+
+    def test_pdf_render_failure_is_atomic(self):
+        import pdf_pages
+        import subprocess
+        document = self.make_pdf()
+        real = pdf_pages.poppler
+        def fail_second(stream, index, deadline):
+            if index == 2:
+                raise subprocess.TimeoutExpired('pdftoppm', 1)
+            return real(stream, index, deadline)
+        with patch.object(pdf_pages, 'poppler', side_effect=fail_second) as calls:
+            response = self.submit([(io.BytesIO(document), 'synthetic-private.pdf')], 'pdf_to_image')
+        self.assertEqual([call.args[1] for call in calls.call_args_list], [0, 1, 2])
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn('Content-Disposition', response.headers)
+        self.assertNotIn('X-Conversion-Result', response.headers)
+        with self.client.session_transaction() as state:
+            self.assertNotIn('synthetic-private', repr(state.get('_flashes')))
+
+    def test_pdf_single_page_and_actual_size_check(self):
+        document = self.submit([sample('PNG', 'input.png')], 'image_to_pdf').data
+        result = self.submit([(io.BytesIO(document), 'sample.pdf')], 'pdf_to_image')
+        self.assertEqual((result.status_code, result.mimetype), (200, 'image/png'))
+        self.assertIn('sample_page_1.png', result.headers['Content-Disposition'])
+        with patch('pdf_pages.preflight', return_value=(1, 1)), patch('app.MAX_PIXELS', 1), \
+                patch.object(Image.Image, 'save', side_effect=AssertionError) as save:
+            result = self.submit([(io.BytesIO(document), 'sample.pdf')], 'pdf_to_image')
+            self.assertEqual(result.status_code, 302)
+            save.assert_not_called()
+
     def test_poppler_round_trip(self):
         response = self.submit([(io.BytesIO(self.make_pdf()), 'test.pdf')], 'pdf_to_image', convert_to='png')
         self.assertEqual(response.status_code, 200)

@@ -1,6 +1,7 @@
 **
 !requirements.txt
 !app.py
+!pdf_pages.py
 !test_conversion.py
 !static/
 !static/**

@@ -11,7 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# pdf2image requires poppler binaries to convert PDF pages to images.
+# Render one bounded page per Poppler process.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends poppler-utils \
     && command -v pdfinfo \
@@ -21,7 +21,7 @@ RUN apt-get update \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --chmod=0444 app.py ./
+COPY --chmod=0444 app.py pdf_pages.py ./
 COPY static/ ./static/
 COPY templates/ ./templates/
 RUN mkdir -p uploads && chown 65534:65534 uploads && chmod -R a+rX static templates
