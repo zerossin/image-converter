@@ -18,7 +18,11 @@ RUN apt-get update \
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY app.py ./
+COPY static/ ./static/
+COPY templates/ ./templates/
+RUN mkdir -p uploads && chown 65534:65534 uploads
+USER 65534:65534
 
 EXPOSE 5000
 

@@ -7,7 +7,15 @@ import re
 from pdf2image import convert_from_bytes
 
 app = Flask(__name__)
-app.secret_key = 'your_secret_key_here'  # Flash 메시지를 위해 필요 (실제 운영 시 변경 필요)
+secret_key_file = os.environ.get('IMAGE_CONVERTER_SECRET_KEY_FILE')
+if not secret_key_file:
+    raise RuntimeError('IMAGE_CONVERTER_SECRET_KEY_FILE is required')
+with open(secret_key_file, encoding='utf-8') as secret_file:
+    app.secret_key = secret_file.read().strip()
+if len(app.secret_key) < 32:
+    raise RuntimeError('Image converter session key is too short')
+app.config.update(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True,
+                  SESSION_COOKIE_SAMESITE='Lax')
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['ALLOWED_EXTENSIONS'] = {'png', 'jpg', 'jpeg', 'gif', 'bmp', 'tiff', 'webp', 'pdf'}
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 최대 파일 크기: 16MB

@@ -8,6 +8,14 @@ services:
     environment:
       POPPLER_PATH: /usr/bin
       PYTHONUNBUFFERED: "1"
+      IMAGE_CONVERTER_SECRET_KEY_FILE: /run/secrets/image-converter-session-key
+    volumes:
+      - type: bind
+        source: "${IMAGE_CONVERTER_SESSION_KEY_PATH:?Set the path to the provisioned local key file}"
+        target: /run/secrets/image-converter-session-key
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "127.0.0.1:8020:5000"
     restart: unless-stopped
