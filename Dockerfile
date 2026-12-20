@@ -33,4 +33,4 @@ RUN --network=none --mount=type=bind,from=conversion-check,source=/test_conversi
 
 EXPOSE 5000
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "app:app"]
+CMD ["gunicorn", "--no-control-socket", "--bind", "0.0.0.0:5000", "app:app"]
