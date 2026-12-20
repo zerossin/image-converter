@@ -18,26 +18,29 @@
 - **원본 파일 이름 유지**: 변환된 파일의 이름은 원본 이름을 그대로 사용
 - **반응형 디자인**: 데스크톱과 모바일 환경에서 모두 최적화된 UI 제공
 
-## 설치 방법
+## 로컬 실행
 
 ```bash
-# 저장소 클론
-git clone https://github.com/koremin/image-converter.git
-
-# 디렉토리로 이동
+git clone https://github.com/zerossin/image-converter.git
 cd image-converter
-
-# 필요한 라이브러리 설치
-pip install -r requirements.txt
 ```
 
-## 실행 방법
+Docker Compose로 실행하려면 `IMAGE_CONVERTER_SESSION_KEY_PATH`에 미리 준비한 개발용 키 파일의 절대 경로를 지정합니다. 키 파일은 저장소 밖에 보관하고, 컨테이너의 UID 65534가 읽을 수 있어야 합니다. 운영 키를 개발에 쓰지 않습니다.
 
 ```bash
+docker compose up --build
+```
+
+접속 주소는 `http://127.0.0.1:8020`입니다. 이 Compose 파일은 로컬 빌드 전용입니다. GHCR의 커밋별 태그는 F1 공통 빌더가 지정합니다.
+
+Linux에서 직접 실행할 때는 Python 3.12 가상환경과 Poppler의 `pdfinfo`, `pdftoppm`이 필요합니다. `IMAGE_CONVERTER_SECRET_KEY_FILE`에 개발용 키 파일의 절대 경로를 지정한 뒤 아래 명령을 실행합니다.
+
+```bash
+python -m pip install -r requirements.txt
 python app.py
 ```
 
-웹 브라우저에서 `http://localhost:5000`으로 접속하여 앱을 사용합니다.
+개발 서버는 `http://127.0.0.1:5000`에서 디버거 없이 실행됩니다. 보안 쿠키가 필요한 동작은 HTTPS에서 확인합니다. 공개 서비스는 컨테이너의 Gunicorn 실행 명령을 사용합니다.
 
 ## 사용 방법
 
