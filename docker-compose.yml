@@ -2,7 +2,7 @@ name: image-converter
 
 services:
   app:
-    image: ghcr.io/zerossin/image-converter:${IMAGE_TAG:-latest}
+    # Local builds only. The F1 publisher assigns the commit-specific tag.
     build: .
     container_name: image-converter
     environment:
