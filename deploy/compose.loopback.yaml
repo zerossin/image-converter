@@ -1,0 +1,33 @@
+name: ${IMAGE_CONVERTER_PROJECT:?Set the local Compose project}
+services:
+  app:
+    image: ghcr.io/zerossin/image-converter@sha256:${IMAGE_CONVERTER_DIGEST_HEX:?Set the verified image digest without the prefix}
+    pull_policy: never
+    restart: unless-stopped
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.75
+    mem_limit: 512m
+    pids_limit: 48
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=64m
+      - /app/uploads:rw,nosuid,nodev,noexec,size=16m,mode=1777
+    environment:
+      IMAGE_CONVERTER_SECRET_KEY_FILE: /run/secrets/image-converter-session-key
+    volumes:
+      - type: bind
+        source: "${IMAGE_CONVERTER_SESSION_KEY_PATH:?Set the path to the provisioned local key file}"
+        target: /run/secrets/image-converter-session-key
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${IMAGE_CONVERTER_PORT:?Set the local port}:5000"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:5000/',timeout=3).status == 200"]
+      interval: 1m
+      timeout: 5s
+      start_period: 10s
+      retries: 3
