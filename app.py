@@ -28,8 +28,9 @@ _conversion_instance = os.urandom(32)
 
 
 @app.after_request
-def private_download(response):
-    if request.method == 'POST':
+def private_conversion_response(response):
+    # The form can render a one-time session notice after a failed batch.
+    if request.method == 'POST' or request.endpoint == 'upload_files':
         response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
     return response

@@ -42,6 +42,26 @@ class Conversion(unittest.TestCase):
         self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
         return response
 
+    def test_mixed_batch_notice_is_private_and_consumed_once(self):
+        site = 'https://localhost'
+        files = [sample('BMP', 'solid.bmp'), (io.BytesIO(), 'empty-batch.png')]
+        result = self.client.post('/', base_url=site, data=dict(
+            files=files, convert_direction='image_conversion', convert_to='bmp', width='4'))
+        self.assertEqual((result.status_code, result.location), (302, '/'))
+        self.assertNotIn('Content-Disposition', result.headers)
+        other = self.app.test_client()
+        before = other.get('/', base_url=site)
+        first = self.client.get('/', base_url=site)
+        again = self.client.get('/', base_url=site)
+        for page, count in [(before, 0), (first, 1), (again, 0)]:
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page.data.count(b'class="flash-message"'), count)
+            self.assertNotIn(b'empty-batch.png', page.data)
+            self.assertNotIn(b'solid.bmp', page.data)
+        for response in (result, first, before, again, other.head('/', base_url=site)):
+            self.assertTrue(response.cache_control.private and response.cache_control.no_store)
+            self.assertEqual(response.headers.get('X-Content-Type-Options'), 'nosniff')
+
     def test_original_format(self):
         for fmt, ext in [('JPEG', 'jpg'), ('PNG', 'png'), ('BMP','bmp'), ('TIFF','tiff'),
                          ('GIF','gif'), ('WEBP','webp')]:
